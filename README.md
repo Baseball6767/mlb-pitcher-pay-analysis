@@ -1,7 +1,7 @@
 # MLB Pitcher Pay vs. Performance
 
 **Course:** ISA 4060, Dr. David Olsen  
-**Team:** Kiana Hoehne, Tai Matalolo, Jaran Springer, Carson Jones
+**Team:** Kiana Hoehne, Tai Matalolo, Carson Jones
 
 ## Research question
 
