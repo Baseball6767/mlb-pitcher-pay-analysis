@@ -23,7 +23,21 @@ def save(name): plt.tight_layout(); plt.savefig(f'figures/{name}.png', dpi=150);
 # ## Data prep
 
 # %%
-raw = pd.read_csv('modeling_data.csv')
+MODEL_COLS = ['pitcher','player_name','team','salary','salary_source','pitches','games','pitches_per_game','batters_faced',
+              'avg_velo','avg_fastball_velo','avg_spin','avg_exit_velo_allowed','k_rate','bb_rate','whiff_rate','hard_hit_rate']
+TREND_COLS = ['game_year','game_month','pitches','avg_fastball_velo','avg_spin','avg_exit_velo','hard_hit_rate']
+
+def read_csv_any(path, cols):
+    """Read a CSV whether or not SSMS saved a header row (adds the column names if they are missing)."""
+    d = pd.read_csv(path, header=None, encoding='utf-8-sig')
+    if str(d.iloc[0, 0]).strip().lower() == cols[0]:           # file already has a header row
+        return pd.read_csv(path, encoding='utf-8-sig')
+    d.columns = cols
+    return d
+
+raw = read_csv_any('modeling_data.csv', MODEL_COLS)
+for c in MODEL_COLS[3:4] + MODEL_COLS[5:9] + MODEL_COLS[9:]:
+    raw[c] = pd.to_numeric(raw[c], errors='coerce')
 FEATS = ['avg_fastball_velo','avg_spin','k_rate','bb_rate','whiff_rate','hard_hit_rate','avg_exit_velo_allowed']
 df = raw.dropna(subset=FEATS+['salary']).copy()
 df['role'] = np.where(df.pitches_per_game >= 40, 'Starter', 'Reliever')
@@ -120,7 +134,7 @@ print(confusion_matrix(yte, clf.predict(Xte)))
 # **Purpose:** check month-by-month trends in pitch-level velocity and contact quality across 2023–24 (uses all 1.49M pitches via SQL aggregation).
 
 # %%
-ts = pd.read_csv('monthly_trend.csv'); ts = ts[ts.pitches >= 50000].copy()   # drop partial months (late March / early October)
+ts = read_csv_any('monthly_trend.csv', TREND_COLS); ts = ts[ts.pitches >= 50000].copy()   # drop partial months (late March / early October)
 ts = ts; ts['date'] = pd.to_datetime(dict(year=ts.game_year, month=ts.game_month, day=1))
 ts = ts.sort_values('date'); ts['t'] = range(len(ts))
 fig, ax = plt.subplots(1, 3, figsize=(16, 4.5))
@@ -184,3 +198,17 @@ ct = pd.crosstab(main.role, main.overpaid); chi2, p, dof, _ = stats.chi2_conting
 print(ct); print(f'Chi-square: χ²={chi2:.2f}, dof={dof}, p={p:.4g}')
 sns.boxplot(data=main, x='role', y='resid'); plt.axhline(0, color='k', ls='--'); plt.title('Pay residual by role (+ = overpaid)'); save('m10_resid_role')
 main.to_csv('model_results.csv', index=False)
+
+# %% [markdown]
+# ## Save the charts
+# Zips the `figures` folder and downloads it (in Colab).
+
+# %%
+import shutil
+shutil.make_archive('figures', 'zip', 'figures')
+print(sorted(os.listdir('figures')))
+try:
+    from google.colab import files
+    files.download('figures.zip')
+except Exception as e:
+    print('Not in Colab - the zip is saved as figures.zip in this folder.')
