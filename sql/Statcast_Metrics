@@ -103,7 +103,7 @@ HardHitMetrics AS (
 
 
 
-SELECT TOP(10) p.player_name, p.avg_fastball_velo, p.avg_spin, w.WhiffRate, k.StrikeoutRate, h.HardHitRate, p.avg_velo, p.avg_exit_velo_allowed, s.salary
+SELECT TOP(10) p.player_name, ROUND(p.avg_fastball_velo, 3) AS Fastball, ROUND(p.avg_spin, 3) AS SpinRate, ROUND(w.WhiffRate, 3) AS WhiffRate, ROUND(k.StrikeoutRate, 3) AS StrikoutRate, ROUND(h.HardHitRate, 3) AS HardHitRate, ROUND(p.avg_velo, 3) AS Velocity, ROUND(p.avg_exit_velo_allowed, 3) AS ExitVelocity, s.salary
 	FROM pitcher_seasons AS p
 	JOIN pitcher_salaries AS s ON p.pitcher = s.mlbam_id
     LEFT JOIN WhiffRateMetrics AS w
@@ -116,3 +116,5 @@ SELECT TOP(10) p.player_name, p.avg_fastball_velo, p.avg_spin, w.WhiffRate, k.St
     ON p.pitcher = h.pitcher
     AND p.game_year = h.game_year
 	ORDER BY salary DESC;
+
+-- Average fastball, average spin rate, whiff rate, strikeout rate, hard-hit rate, avg exit velocity
