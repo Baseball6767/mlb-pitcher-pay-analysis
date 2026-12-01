@@ -1,0 +1,95 @@
+WITH WhiffRateMetrics AS (
+    SELECT pitcher, player_name, game_year, 
+    SUM(CASE
+        WHEN description IN ('swinging_strike','swinging_strike_blocked')
+        THEN 1 ELSE 0
+    END) AS TotalWhiffs,
+    SUM(CASE
+        WHEN description IN ('swinging_strike', 'swinging_strike_blocked', 'foul', 'foul_tip', 'hit_into_play', 'missed_bunt',
+            'bunt_foul', 'bunt_foul_tip')
+        THEN 1 ELSE 0
+    END) AS TotalSwings,
+    CAST(
+        SUM(CASE
+            WHEN description IN ('swinging_strike', 'swinging_strike_blocked')
+            THEN 1 ELSE 0
+        END) AS FLOAT
+    )
+    /
+    NULLIF(
+        SUM(CASE
+            WHEN description IN ('swinging_strike', 'swinging_strike_blocked', 'foul', 'foul_tip', 'hit_into_play', 'missed_bunt', 'bunt_foul', 'bunt_foul_tip' )
+            THEN 1 ELSE 0
+        END),
+        0
+    ) AS WhiffRate
+
+FROM statcast_pitches
+GROUP BY pitcher,player_name, game_year
+),
+StrikeoutMetrics AS (
+    SELECT
+        pitcher,
+        player_name,
+        game_year,
+
+        COUNT(DISTINCT CASE
+            WHEN events IN ('strikeout', 'strikeout_double_play')
+            THEN CONCAT(game_pk, '-', at_bat_number)
+        END) AS TotalStrikeouts,
+
+        COUNT(DISTINCT CASE
+            WHEN events IS NOT NULL
+            THEN CONCAT(game_pk, '-', at_bat_number)
+        END) AS TotalPlateAppearances,
+
+        CAST(
+            COUNT(DISTINCT CASE
+                WHEN events IN ('strikeout', 'strikeout_double_play')
+                THEN CONCAT(game_pk, '-', at_bat_number)
+            END) AS FLOAT
+        )
+        / NULLIF(
+            COUNT(DISTINCT CASE
+                WHEN events IS NOT NULL
+                THEN CONCAT(game_pk, '-', at_bat_number)
+            END), 0
+        ) AS StrikeoutRate
+
+    FROM statcast_pitches
+    GROUP BY pitcher, player_name, game_year
+),
+HardHitMetrics AS (
+    SELECT pitcher, player_name, game_year, COUNT(launch_speed) AS TotalBattedBalls,
+    SUM(CASE
+        WHEN launch_speed >= 95
+        THEN 1 ELSE 0
+    END) AS HardHitBalls,
+    CAST(
+        SUM(CASE
+            WHEN launch_speed >= 95
+            THEN 1 ELSE 0
+        END) AS FLOAT
+    )
+    /
+    NULLIF(COUNT(launch_speed), 0) AS HardHitRate
+    FROM statcast_pitches
+    WHERE launch_speed IS NOT NULL
+    GROUP BY pitcher, player_name, game_year
+)
+
+SELECT TOP(10) s.team, s.season, ROUND(AVG(p.avg_fastball_velo), 3) AS Fastball, ROUND(AVG(p.avg_spin), 3) AS SpinRate, ROUND(AVG(w.WhiffRate), 3) AS WhiffRate, ROUND(AVG(k.StrikeoutRate), 3) AS StrikoutRate, ROUND(AVG(h.HardHitRate), 3) AS HardHitRate, ROUND(AVG(p.avg_velo), 3) AS Velocity, ROUND(AVG(p.avg_exit_velo_allowed), 3) AS ExitVelocity, SUM(s.salary) AS TeamSalary
+	FROM pitcher_seasons AS p
+	JOIN pitcher_salaries AS s ON p.pitcher = s.mlbam_id
+    LEFT JOIN WhiffRateMetrics AS w
+    ON p.pitcher = w.pitcher
+    AND p.game_year = w.game_year
+    LEFT JOIN StrikeoutMetrics AS k
+    ON p.pitcher = k.pitcher
+    AND p.game_year = k.game_year
+    LEFT JOIN HardHitMetrics h
+    ON p.pitcher = h.pitcher
+    AND p.game_year = h.game_year
+    GROUP BY s.team, s.season
+	ORDER BY TeamSalary DESC;
+
